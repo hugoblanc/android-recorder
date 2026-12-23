@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only recordings can be shared, never the API key or the voice sample. -->
+<paths>
+    <files-path
+        name="recordings"
+        path="recordings/" />
+</paths>
