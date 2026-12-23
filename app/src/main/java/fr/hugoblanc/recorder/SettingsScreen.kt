@@ -61,6 +61,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                 HorizontalDivider()
                 TileSection()
                 HorizontalDivider()
+                MacSection()
+                HorizontalDivider()
                 KeySection()
             }
         }
@@ -233,6 +235,37 @@ private fun TileSection() {
             },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Ajouter aux réglages rapides") }
+    }
+}
+
+@Composable
+private fun MacSection() {
+    val context = LocalContext.current
+    val status by remember { SyncWorker.status(context) }.collectAsState(SyncStatus.Done)
+    val paired = remember(status) { MacLink.read(context) != null }
+    val waiting = remember(status) { Recordings(context).unsent().size }
+    val failure = status as? SyncStatus.Failed
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Mac", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            text = when {
+                !paired -> "Pas encore relié. Branche le téléphone au Mac et lance scripts/pair-mac.sh."
+                failure != null -> failure.error ?: "Envoi impossible"
+                waiting == 0 -> "Relié. Toutes les transcriptions sont sur le Mac."
+                else -> "Relié. En attente du Mac : $waiting. L'envoi reprend tout seul."
+            },
+            color = if (paired && failure != null) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        )
+        if (paired && waiting > 0) {
+            OutlinedButton(onClick = { SyncWorker.enqueue(context) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Envoyer maintenant")
+            }
+        }
     }
 }
 

@@ -23,6 +23,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // After a crash, the widget would still show a recording.
         RecordWidget.refresh(this)
+        // Coming back to the app is a good time to try the Mac again.
+        SyncWorker.enqueue(this)
         setContent { RecorderTheme { App() } }
     }
 }

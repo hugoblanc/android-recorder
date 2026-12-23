@@ -1,0 +1,19 @@
+# Recorder
+
+Personal Android app that records meetings and transcribes them with Mistral Voxtral, speakers separated.
+
+## Set up
+
+1. Plug the phone in, with USB debugging on.
+2. Build and install: `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew installDebug`
+3. Copy the Mistral API key, then run `./scripts/set-mistral-key.sh`.
+4. Run `./scripts/pair-mac.sh` to receive the transcripts on this Mac.
+
+## Transcripts on the Mac
+
+`pair-mac.sh` installs `mac/receiver.py` as a service that starts at login, and gives the phone its address, certificate and token.
+The phone sends each transcript over TLS as soon as it is ready or edited, and tries again until the Mac answers.
+Files land in `~/.meet-transcriber/transcripts/`, where the MCP server of meet-transcriber reads them.
+The phone and the Mac must be on the same network.
+
+To undo everything: `./scripts/pair-mac.sh remove`.

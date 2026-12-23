@@ -30,6 +30,7 @@ dependencies {
     implementation("androidx.core:core:1.20.0")
     implementation("androidx.work:work-runtime:2.12.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    implementation("com.squareup.okhttp3:okhttp-tls:5.5.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver3:5.5.1")

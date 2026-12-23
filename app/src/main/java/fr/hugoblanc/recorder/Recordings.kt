@@ -6,7 +6,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /** Audio files on disk, in app-private storage. The file name is the start time. */
-class Recordings(context: Context) {
+class Recordings(private val context: Context) {
     private val dir = File(context.filesDir, "recordings").apply { mkdirs() }
 
     fun newFile(): File =
@@ -27,6 +27,22 @@ class Recordings(context: Context) {
         val partial = sidecar(audio, "json.part")
         partial.writeText(transcript.toJson(audio, title(audio).orEmpty()))
         check(partial.renameTo(transcriptFile(audio))) { "Could not save the transcript" }
+        SyncWorker.enqueue(context)
+    }
+
+    /** Transcripts that the Mac does not have in their current version. */
+    fun unsent(): List<File> = list().filter { audio ->
+        val transcript = transcriptFile(audio)
+        val sent = sidecar(audio, "sent")
+        transcript.exists() && (!sent.exists() || sent.readText() != transcript.lastModified().toString())
+    }
+
+    fun send(audio: File, send: (String) -> Unit) {
+        val transcript = transcriptFile(audio)
+        // Taken first: an edit made during the transfer must be sent too.
+        val version = transcript.lastModified().toString()
+        send(transcript.readText())
+        if (audio.exists()) sidecar(audio, "sent").writeText(version)
     }
 
     /** The title given by the user, if any. */
@@ -40,7 +56,7 @@ class Recordings(context: Context) {
     }
 
     fun delete(audio: File) {
-        listOf("json", "json.part", "title").forEach { sidecar(audio, it).delete() }
+        listOf("json", "json.part", "title", "sent").forEach { sidecar(audio, it).delete() }
         audio.delete()
     }
 
