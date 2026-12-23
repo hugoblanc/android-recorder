@@ -10,7 +10,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
@@ -46,8 +48,17 @@ fun Modifier.glow(): Modifier = drawBehind {
     light(Offset(size.width * 0.5f, size.height), size.width * 0.9f, 0.10f)
 }
 
+private val Serif = FontFamily(Font(R.font.instrument_serif))
+
+private fun variable(font: Int, vararg weights: FontWeight) = FontFamily(
+    weights.map { Font(font, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight))) },
+)
+
+private val Sans = variable(R.font.inter, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold)
+private val MonoFamily = variable(R.font.jetbrains_mono, FontWeight.Thin, FontWeight.Normal)
+
 /** Times and measures, so that digits do not shift as they change. */
-val Mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, letterSpacing = 0.5.sp)
+val Mono = TextStyle(fontFamily = MonoFamily, fontSize = 13.sp)
 
 @Composable
 fun RecorderTheme(content: @Composable () -> Unit) {
@@ -73,15 +84,21 @@ fun RecorderTheme(content: @Composable () -> Unit) {
         ),
         typography = Typography(
             displayLarge = TextStyle(
+                fontFamily = MonoFamily,
                 fontWeight = FontWeight.Thin,
-                fontSize = 84.sp,
-                letterSpacing = (-2).sp,
-                fontFeatureSettings = "tnum",
+                fontSize = 72.sp,
+                letterSpacing = (-4).sp,
             ),
-            headlineSmall = TextStyle(fontWeight = FontWeight.Light, fontSize = 28.sp, lineHeight = 34.sp),
-            titleMedium = TextStyle(fontWeight = FontWeight.Medium, fontSize = 17.sp, lineHeight = 24.sp),
-            bodyLarge = TextStyle(fontSize = 17.sp, lineHeight = 26.sp),
-            bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+            headlineSmall = TextStyle(fontFamily = Serif, fontSize = 34.sp, lineHeight = 38.sp),
+            titleMedium = TextStyle(
+                fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp,
+            ),
+            bodyLarge = TextStyle(fontFamily = Sans, fontSize = 16.sp, lineHeight = 26.sp),
+            bodyMedium = TextStyle(fontFamily = Sans, fontSize = 14.sp, lineHeight = 20.sp),
+            bodySmall = TextStyle(fontFamily = Sans, fontSize = 12.sp, lineHeight = 16.sp),
+            labelLarge = TextStyle(
+                fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp,
+            ),
         ),
         content = content,
     )

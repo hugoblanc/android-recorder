@@ -21,6 +21,8 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        // After a crash, the widget would still show a recording.
+        RecordWidget.refresh(this)
         setContent { RecorderTheme { App() } }
     }
 }
@@ -28,31 +30,34 @@ class MainActivity : ComponentActivity() {
 private sealed interface Screen {
     data object Home : Screen
     data object Settings : Screen
+    data object Search : Screen
     data class Detail(val file: File) : Screen
 }
 
 @Composable
 private fun App() {
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
-    // Settings can be opened from a recording: going back returns there.
-    var previous by remember { mutableStateOf<Screen>(Screen.Home) }
+    var history by remember { mutableStateOf(emptyList<Screen>()) }
 
     fun open(next: Screen) {
-        previous = screen
+        history = history + screen
         screen = next
     }
 
     fun back() {
-        screen = if (screen == Screen.Settings) previous else Screen.Home
+        screen = history.lastOrNull() ?: Screen.Home
+        history = history.dropLast(1)
     }
 
     BackHandler(enabled = screen != Screen.Home, onBack = ::back)
     when (val current = screen) {
         Screen.Home -> HomeScreen(
             onSettings = { open(Screen.Settings) },
+            onSearch = { open(Screen.Search) },
             onOpen = { open(Screen.Detail(it)) },
         )
         Screen.Settings -> SettingsScreen(onBack = ::back)
+        Screen.Search -> SearchScreen(onBack = ::back, onOpen = { open(Screen.Detail(it)) })
         is Screen.Detail -> DetailScreen(
             file = current.file,
             onBack = ::back,

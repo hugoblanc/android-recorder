@@ -39,8 +39,13 @@ class TranscribeWorker(context: Context, params: WorkerParameters) : CoroutineWo
         }
         return try {
             withContext(Dispatchers.IO) {
-                val transcript = MistralClient().transcribe(audio, apiKey, OwnerVoice(applicationContext).read())
-                Recordings(applicationContext).saveTranscript(audio, transcript.toJson(audio, MistralClient.MODEL))
+                val transcript = MistralClient().transcribe(
+                    audio = audio,
+                    apiKey = apiKey,
+                    voices = Voices(applicationContext).toSend(),
+                    vocabulary = Vocabulary(applicationContext).read(),
+                )
+                Recordings(applicationContext).saveTranscript(audio, transcript)
             }
             Result.success()
         } catch (e: RejectedException) {
@@ -83,6 +88,10 @@ class TranscribeWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(audio.name, ExistingWorkPolicy.KEEP, request)
+        }
+
+        fun cancel(context: Context, audio: File) {
+            WorkManager.getInstance(context).cancelUniqueWork(audio.name)
         }
 
         fun status(context: Context, audio: File): Flow<TranscriptionStatus> =

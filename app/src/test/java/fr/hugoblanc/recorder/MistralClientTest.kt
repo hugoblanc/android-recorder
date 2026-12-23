@@ -68,12 +68,14 @@ class MistralClientTest {
         )
         val wav = folder.newFile("voice.wav").apply { writeText("RIFF") }
 
-        val transcript = client.transcribe(audio, "k", VoiceSample("Zoé", wav))
+        val transcript = client.transcribe(audio, "k", listOf(VoiceSample("owner", "Zoé", wav)), listOf("Nomily"))
 
         assertEquals(listOf("A", "Zoé"), transcript.segments.map { it.speaker })
         val sent = server.takeRequest().body!!.utf8()
         assertTrue(sent.contains("name=\"speaker_references[owner]\""))
         assertTrue(sent.contains("UklGRg=="))
+        assertTrue(sent.contains("name=\"context_bias\""))
+        assertTrue(sent.contains("Nomily"))
     }
 
     @Test
@@ -88,15 +90,46 @@ class MistralClientTest {
 
     @Test
     fun `saved file is read back and has the fields the MCP server lists`() {
-        val transcript = Transcript(listOf(Segment("A", 0.0, 2.0, "Bonjour."), Segment("B", 2.0, 4.5, "Salut.")))
+        val transcript = Transcript(listOf(Segment("A", 0.0, 2.0, "Bonjour."), Segment("B", 2.0, 4.5, "Salut.")), "model")
 
-        val json = transcript.toJson(audio, "model")
+        val json = transcript.toJson(audio, "Point produit")
 
         assertEquals(transcript, Transcript.fromJson(json))
         val saved = JSONObject(json)
         assertEquals("phone-2026-12-23_18-47-27", saved.getString("id"))
+        assertEquals("Point produit", saved.getString("title"))
         assertEquals(4.5, saved.getDouble("duration"), 0.0)
         assertEquals("A : Bonjour.\n\nB : Salut.", saved.getString("text"))
+    }
+
+    @Test
+    fun `renaming reaches every segment and only long enough speech makes a sample`() {
+        val transcript = Transcript(
+            listOf(
+                Segment("A", 0.0, 2.0, "Court."),
+                Segment("B", 2.0, 30.0, "Long."),
+                Segment("A", 30.0, 32.0, "Court."),
+            ),
+            "model",
+        )
+
+        assertEquals(listOf("Marie", "B", "Marie"), transcript.renamed("A", "Marie").segments.map { it.speaker })
+        assertEquals(null, transcript.clipOf("A"))
+        assertEquals(2.0..14.0, transcript.clipOf("B"))
+    }
+
+    @Test
+    fun `search ignores case and accents`() {
+        val text = "Zoé : On déploie l'été prochain."
+
+        assertTrue("ete" in normalize(text))
+        assertEquals(text.length, normalize(text).length)
+        assertEquals(text, excerpt(text, "deploie"))
+    }
+
+    @Test
+    fun `vocabulary is trimmed, without duplicates`() {
+        assertEquals(listOf("Voxtral", "Nomily"), Vocabulary.parse(" Voxtral, Nomily\n\nVoxtral "))
     }
 
     @Test

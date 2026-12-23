@@ -21,10 +21,15 @@ class MistralClient(private val url: String = "https://api.mistral.ai/v1/audio/t
         .build()
 
     /**
-     * [voice] is the owner's sample, which lets the API recognise them.
+     * [voices] come back under their name, and [vocabulary] is spelled as given.
      * Throws [RejectedException] for good, [IOException] when a later attempt may work.
      */
-    fun transcribe(audio: File, apiKey: String, voice: VoiceSample? = null): Transcript {
+    fun transcribe(
+        audio: File,
+        apiKey: String,
+        voices: List<VoiceSample> = emptyList(),
+        vocabulary: List<String> = emptyList(),
+    ): Transcript {
         val body = MultipartBody.Builder()
             .setType(MultipartBody.FORM)
             .addFormDataPart("model", MODEL)
@@ -33,10 +38,11 @@ class MistralClient(private val url: String = "https://api.mistral.ai/v1/audio/t
             .addFormDataPart("diarize", "true")
             .addFormDataPart("file", audio.name, audio.asRequestBody("audio/ogg".toMediaType()))
             .apply {
-                if (voice != null) {
-                    val clip = Base64.getEncoder().encodeToString(voice.wav.readBytes())
-                    addFormDataPart("speaker_references[$OWNER_ID]", clip)
+                voices.forEach {
+                    val clip = Base64.getEncoder().encodeToString(it.wav.readBytes())
+                    addFormDataPart("speaker_references[${it.id}]", clip)
                 }
+                vocabulary.forEach { addFormDataPart("context_bias", it) }
             }
             .build()
         val request = Request.Builder()
@@ -50,7 +56,8 @@ class MistralClient(private val url: String = "https://api.mistral.ai/v1/audio/t
             when {
                 response.isSuccessful -> return Transcript.fromMistral(
                     json = text,
-                    names = if (voice == null) emptyMap() else mapOf(OWNER_ID to voice.name),
+                    model = MODEL,
+                    names = voices.associate { it.id to it.name },
                 )
                 response.code == 401 -> throw RejectedException("Clé Mistral refusée")
                 response.code == 429 || response.code >= 500 -> throw IOException("Mistral indisponible (${response.code})")
@@ -60,8 +67,6 @@ class MistralClient(private val url: String = "https://api.mistral.ai/v1/audio/t
     }
 
     companion object {
-        // The name itself is not sent: it may hold characters a form field cannot.
-        private const val OWNER_ID = "owner"
         const val MODEL = "voxtral-small-transcribe-3"
     }
 }

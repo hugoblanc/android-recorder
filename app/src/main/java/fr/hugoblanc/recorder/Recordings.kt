@@ -20,12 +20,31 @@ class Recordings(context: Context) {
 
     fun hasTranscript(audio: File): Boolean = transcriptFile(audio).exists()
 
-    fun saveTranscript(audio: File, json: String) {
+    fun saveTranscript(audio: File, transcript: Transcript) {
+        // Deleted while it was being transcribed.
+        if (!audio.exists()) return
         // Written aside then renamed, so that a half-written file is never read.
-        val partial = File(dir, "${audio.nameWithoutExtension}.json.part")
-        partial.writeText(json)
+        val partial = sidecar(audio, "json.part")
+        partial.writeText(transcript.toJson(audio, title(audio).orEmpty()))
         check(partial.renameTo(transcriptFile(audio))) { "Could not save the transcript" }
     }
 
-    private fun transcriptFile(audio: File) = File(dir, "${audio.nameWithoutExtension}.json")
+    /** The title given by the user, if any. */
+    fun title(audio: File): String? = sidecar(audio, "title").takeIf { it.exists() }?.readText()
+
+    /** A blank title goes back to the date. */
+    fun setTitle(audio: File, title: String) {
+        val file = sidecar(audio, "title")
+        if (title.isBlank()) file.delete() else file.writeText(title.trim())
+        transcript(audio)?.let { saveTranscript(audio, it) }
+    }
+
+    fun delete(audio: File) {
+        listOf("json", "json.part", "title").forEach { sidecar(audio, it).delete() }
+        audio.delete()
+    }
+
+    private fun transcriptFile(audio: File) = sidecar(audio, "json")
+
+    private fun sidecar(audio: File, extension: String) = File(dir, "${audio.nameWithoutExtension}.$extension")
 }

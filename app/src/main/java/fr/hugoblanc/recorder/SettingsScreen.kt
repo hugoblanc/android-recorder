@@ -1,6 +1,10 @@
 package fr.hugoblanc.recorder
 
 import android.Manifest
+import android.app.StatusBarManager
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.graphics.drawable.Icon
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -12,11 +16,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -31,8 +37,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.IOException
 import kotlinx.coroutines.launch
@@ -48,6 +56,11 @@ fun SettingsScreen(onBack: () -> Unit) {
             ) {
                 VoiceSection()
                 HorizontalDivider()
+                OtherVoicesSection()
+                VocabularySection()
+                HorizontalDivider()
+                TileSection()
+                HorizontalDivider()
                 KeySection()
             }
         }
@@ -57,8 +70,8 @@ fun SettingsScreen(onBack: () -> Unit) {
 @Composable
 private fun VoiceSection() {
     val context = LocalContext.current
-    val store = remember { OwnerVoice(context) }
-    var sample by remember { mutableStateOf(store.read()) }
+    val store = remember { Voices(context) }
+    var sample by remember { mutableStateOf(store.owner()) }
     var version by remember { mutableIntStateOf(0) }
     val name = rememberTextFieldState(sample?.name ?: "")
     val levels = remember { mutableStateListOf<Float>() }
@@ -74,8 +87,8 @@ private fun VoiceSection() {
         // Leaving the screen cancels it, and the previous sample stays.
         scope.launch {
             try {
-                store.record(name.text.toString()) { level -> scope.launch { levels += level } }
-                sample = store.read()
+                store.recordOwner(name.text.toString()) { level -> scope.launch { levels += level } }
+                sample = store.owner()
                 version++
             } catch (e: IOException) {
                 error = e.message
@@ -109,7 +122,7 @@ private fun VoiceSection() {
                 style = MaterialTheme.typography.bodyLarge,
             )
             Waveform(levels, Modifier.fillMaxWidth().height(64.dp))
-            Text("Encore ${(OwnerVoice.SECONDS - levels.size / 20).coerceAtLeast(0)} s", style = Mono)
+            Text("Encore ${(Voices.SECONDS - levels.size / 20).coerceAtLeast(0)} s", style = Mono)
         } else {
             Button(
                 enabled = name.text.isNotBlank() && recorderState is RecorderState.Idle,
@@ -127,7 +140,7 @@ private fun VoiceSection() {
                         TextButton(
                             onClick = {
                                 player.pause()
-                                store.delete()
+                                store.delete(current)
                                 sample = null
                             },
                         ) { Text("Supprimer") }
@@ -136,6 +149,90 @@ private fun VoiceSection() {
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+}
+
+@Composable
+private fun OtherVoicesSection() {
+    val context = LocalContext.current
+    val store = remember { Voices(context) }
+    var voices by remember { mutableStateOf(store.others()) }
+    if (voices.isEmpty()) return
+
+    Column {
+        Text("Voix retenues", style = MaterialTheme.typography.headlineSmall)
+        voices.forEach { voice ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(voice.name, modifier = Modifier.weight(1f))
+                TextButton(
+                    onClick = {
+                        store.delete(voice)
+                        voices = store.others()
+                    },
+                ) { Text("Oublier") }
+            }
+        }
+    }
+    HorizontalDivider()
+}
+
+@Composable
+private fun VocabularySection() {
+    val context = LocalContext.current
+    val store = remember { Vocabulary(context) }
+    var saved by remember { mutableStateOf(store.read()) }
+    val input = rememberTextFieldState(saved.joinToString("\n"))
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Vocabulaire", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            text = "Noms propres et termes à bien orthographier, un par ligne (${Vocabulary.MAX_TERMS} au maximum).",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(
+            state = input,
+            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 8),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(
+            enabled = Vocabulary.parse(input.text.toString()) != saved,
+            onClick = {
+                store.write(input.text.toString())
+                saved = store.read()
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Enregistrer le vocabulaire") }
+    }
+}
+
+@Composable
+private fun TileSection() {
+    val context = LocalContext.current
+    val label = stringResource(R.string.tile_label)
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Démarrage rapide", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            text = "Un widget sur l'écran d'accueil ou un bouton dans les réglages rapides, pour enregistrer en un geste.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(
+            onClick = {
+                AppWidgetManager.getInstance(context)
+                    .requestPinAppWidget(ComponentName(context, RecordWidget::class.java), null, null)
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Ajouter le widget") }
+        OutlinedButton(
+            onClick = {
+                context.getSystemService(StatusBarManager::class.java).requestAddTileService(
+                    ComponentName(context, RecordTile::class.java),
+                    label,
+                    Icon.createWithResource(context, R.drawable.ic_mic),
+                    context.mainExecutor,
+                ) {}
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Ajouter aux réglages rapides") }
     }
 }
 

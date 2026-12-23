@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -123,9 +124,11 @@ fun IconAction(@DrawableRes icon: Int, description: String, enabled: Boolean = t
 }
 
 @Composable
-fun TopBar(onBack: () -> Unit) {
+fun TopBar(onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
         IconAction(R.drawable.ic_back, "Retour", onClick = onBack)
+        Spacer(Modifier.weight(1f))
+        actions()
     }
 }
 
@@ -215,7 +218,7 @@ fun durationMs(file: File): Int {
 fun clock(ms: Int): String = DateUtils.formatElapsedTime(ms / 1000L)
 
 /** The start time in the file name, as "Aujourd'hui, 18:47" or "23 décembre, 18:47". */
-fun title(file: File): String {
+fun startLabel(file: File): String {
     val start = LocalDateTime.parse(file.nameWithoutExtension, DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"))
     val today = LocalDate.now()
     val day = when (start.toLocalDate()) {

@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface RecorderState {
     data class Idle(val error: String? = null) : RecorderState
@@ -101,6 +102,7 @@ class RecorderService : Service() {
                 start()
             }
             mutableState.value = RecorderState.Recording(target, SystemClock.elapsedRealtime())
+            RecordWidget.refresh(this)
             recorder?.registerAudioRecordingCallback(mainExecutor, silenceCallback)
             // The microphone may already be taken when the recording starts.
             checkSilenced()
@@ -112,10 +114,24 @@ class RecorderService : Service() {
     }
 
     private suspend fun measureLevel() {
+        var lastSound = SystemClock.elapsedRealtime()
+        var alerted = false
         while (true) {
-            // Nobody looking, for instance with the screen off: do not wake up for it.
-            mutableLevel.subscriptionCount.first { it > 0 }
-            recorder?.let { mutableLevel.tryEmit(toLevel(it.maxAmplitude)) }
+            // Nobody looking, for instance with the screen off: measure from time to time.
+            // Each measure is the loudest since the previous one, so no sound is missed.
+            withTimeoutOrNull(IDLE_LEVEL_PERIOD_MS) { mutableLevel.subscriptionCount.first { it > 0 } }
+            val level = recorder?.let { toLevel(it.maxAmplitude) } ?: return
+            mutableLevel.tryEmit(level)
+
+            val now = SystemClock.elapsedRealtime()
+            if (level > SOUND_LEVEL) {
+                lastSound = now
+                if (alerted) getSystemService(NotificationManager::class.java).cancel(FORGOTTEN_ID)
+                alerted = false
+            } else if (!alerted && now - lastSound > FORGOTTEN_AFTER_MS) {
+                getSystemService(NotificationManager::class.java).notify(FORGOTTEN_ID, forgottenAlert())
+                alerted = true
+            }
             delay(LEVEL_PERIOD_MS)
         }
     }
@@ -126,6 +142,7 @@ class RecorderService : Service() {
         if (silenced == current.silenced) return
         Log.i(TAG, "Microphone silenced: $silenced")
         mutableState.value = current.copy(silenced = silenced)
+        RecordWidget.refresh(this)
         val manager = getSystemService(NotificationManager::class.java)
         if (silenced) {
             manager.notify(ALERT_ID, silencedAlert())
@@ -161,7 +178,9 @@ class RecorderService : Service() {
         if (failure != null || mutableState.value is RecorderState.Recording) {
             mutableState.value = RecorderState.Idle(failure)
         }
+        RecordWidget.refresh(this)
         getSystemService(NotificationManager::class.java).cancel(ALERT_ID)
+        getSystemService(NotificationManager::class.java).cancel(FORGOTTEN_ID)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -169,9 +188,6 @@ class RecorderService : Service() {
     private fun notification(): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "Enregistrement en cours", NotificationManager.IMPORTANCE_LOW),
-        )
-        val stop = PendingIntent.getService(
-            this, 0, intent(this, ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_mic)
@@ -181,7 +197,7 @@ class RecorderService : Service() {
             .setOngoing(true)
             .setContentIntent(openApp())
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(Notification.Action.Builder(null as Icon?, "Arrêter", stop).build())
+            .addAction(stopAction())
             .build()
     }
 
@@ -197,6 +213,22 @@ class RecorderService : Service() {
             .build()
     }
 
+    private fun forgottenAlert(): Notification {
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(FORGOTTEN_CHANNEL_ID, "Enregistrement oublié", NotificationManager.IMPORTANCE_HIGH),
+        )
+        return Notification.Builder(this, FORGOTTEN_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_mic)
+            .setContentTitle("Toujours en réunion ?")
+            .setContentText("Rien entendu depuis 10 minutes, et l'enregistrement continue.")
+            .setContentIntent(openApp())
+            .addAction(stopAction())
+            .build()
+    }
+
+    private fun stopAction(): Notification.Action =
+        Notification.Action.Builder(null as Icon?, "Arrêter", stopIntent(this)).build()
+
     private fun openApp(): PendingIntent = PendingIntent.getActivity(
         this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
     )
@@ -209,7 +241,14 @@ class RecorderService : Service() {
         private const val ALERT_CHANNEL_ID = "silenced"
         private const val NOTIFICATION_ID = 1
         private const val ALERT_ID = 2
+        private const val FORGOTTEN_ID = 3
+        private const val FORGOTTEN_CHANNEL_ID = "forgotten"
+        private const val FORGOTTEN_AFTER_MS = 10 * 60 * 1000L
+
+        /** About -40 dB: above a quiet room, below someone talking. */
+        private const val SOUND_LEVEL = 0.3f
         private const val LEVEL_PERIOD_MS = 50L
+        private const val IDLE_LEVEL_PERIOD_MS = 30_000L
         private const val MAX_WAKE_MS = 12 * 60 * 60 * 1000L
 
         private val mutableState = MutableStateFlow<RecorderState>(RecorderState.Idle())
@@ -228,6 +267,9 @@ class RecorderService : Service() {
         fun start(context: Context) {
             context.startForegroundService(intent(context, ACTION_START))
         }
+
+        fun stopIntent(context: Context): PendingIntent =
+            PendingIntent.getService(context, 0, intent(context, ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
 
         fun stop(context: Context) {
             context.startService(intent(context, ACTION_STOP))

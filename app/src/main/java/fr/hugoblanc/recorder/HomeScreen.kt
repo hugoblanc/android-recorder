@@ -40,7 +40,7 @@ import kotlinx.coroutines.delay
 private const val MAX_LEVELS = 200
 
 @Composable
-fun HomeScreen(onSettings: () -> Unit, onOpen: (File) -> Unit) {
+fun HomeScreen(onSettings: () -> Unit, onSearch: () -> Unit, onOpen: (File) -> Unit) {
     val context = LocalContext.current
     val state by RecorderService.state.collectAsState()
     val recording = state as? RecorderState.Recording
@@ -92,6 +92,7 @@ fun HomeScreen(onSettings: () -> Unit, onOpen: (File) -> Unit) {
         ) {
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Spacer(Modifier.weight(1f))
+                if (files.isNotEmpty()) IconAction(R.drawable.ic_search, "Rechercher", onClick = onSearch)
                 IconAction(R.drawable.ic_settings, "Réglages", onClick = onSettings)
             }
             Text(
@@ -137,11 +138,12 @@ fun HomeScreen(onSettings: () -> Unit, onOpen: (File) -> Unit) {
 }
 
 @Composable
-private fun RecordingRow(file: File, onOpen: () -> Unit) {
+fun RecordingRow(file: File, excerpt: String? = null, onOpen: () -> Unit) {
     val context = LocalContext.current
     val status by remember(file) { TranscribeWorker.status(context, file) }
         .collectAsState(TranscriptionStatus.None)
     val transcribed = remember(file, status) { Recordings(context).hasTranscript(file) }
+    val title = remember(file) { Recordings(context).title(file) }
     val (label, color) = when {
         status is TranscriptionStatus.Waiting -> "En attente du réseau" to MaterialTheme.colorScheme.onSurfaceVariant
         status is TranscriptionStatus.Running -> "Transcription en cours" to MaterialTheme.colorScheme.primary
@@ -151,11 +153,23 @@ private fun RecordingRow(file: File, onOpen: () -> Unit) {
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title(file), style = MaterialTheme.typography.titleMedium)
-            Text(label, color = color, style = MaterialTheme.typography.bodyMedium)
+            Text(title ?: startLabel(file), style = MaterialTheme.typography.titleMedium)
+            if (title != null) {
+                Text(
+                    text = startLabel(file),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            Text(
+                text = excerpt ?: label,
+                color = if (excerpt == null) color else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
         Text(clock(durationMs(file)), style = Mono, color = MaterialTheme.colorScheme.primary)
     }
