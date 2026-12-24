@@ -38,6 +38,7 @@ import java.io.File
 import kotlinx.coroutines.delay
 
 private const val MAX_LEVELS = 200
+private const val TRANSCRIBED = "Transcrit"
 
 @Composable
 fun HomeScreen(onSettings: () -> Unit, onSearch: () -> Unit, onOpen: (File) -> Unit) {
@@ -143,12 +144,13 @@ fun RecordingRow(file: File, excerpt: String? = null, onOpen: () -> Unit) {
     val status by remember(file) { TranscribeWorker.status(context, file) }
         .collectAsState(TranscriptionStatus.None)
     val transcribed = remember(file, status) { Recordings(context).hasTranscript(file) }
-    val title = remember(file) { Recordings(context).title(file) }
+    val titleChanges by Recordings.titleChanges.collectAsState()
+    val title = remember(file, titleChanges) { Recordings(context).title(file) }
     val (label, color) = when {
         status is TranscriptionStatus.Waiting -> "En attente du réseau" to MaterialTheme.colorScheme.onSurfaceVariant
         status is TranscriptionStatus.Running -> "Transcription en cours" to MaterialTheme.colorScheme.primary
         status is TranscriptionStatus.Failed -> "Échec de la transcription" to MaterialTheme.colorScheme.error
-        transcribed -> "Transcrit" to MaterialTheme.colorScheme.secondary
+        transcribed -> TRANSCRIBED to MaterialTheme.colorScheme.secondary
         else -> "Audio seul" to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Row(
@@ -165,11 +167,14 @@ fun RecordingRow(file: File, excerpt: String? = null, onOpen: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            Text(
-                text = excerpt ?: label,
-                color = if (excerpt == null) color else MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            // A suggested title already says that the transcript is there.
+            if (excerpt != null || title == null || label != TRANSCRIBED) {
+                Text(
+                    text = excerpt ?: label,
+                    color = if (excerpt == null) color else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
         Text(clock(durationMs(file)), style = Mono, color = MaterialTheme.colorScheme.primary)
     }

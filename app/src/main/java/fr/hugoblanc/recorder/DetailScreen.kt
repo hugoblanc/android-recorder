@@ -46,7 +46,8 @@ fun DetailScreen(file: File, onBack: () -> Unit, onMissingKey: () -> Unit) {
     // Incremented by every edit made here, to read the files again.
     var edits by remember { mutableIntStateOf(0) }
     val transcript = remember(file, status, edits) { recordings.transcript(file) }
-    val customTitle = remember(file, edits) { recordings.title(file) }
+    val titleChanges by Recordings.titleChanges.collectAsState()
+    val customTitle = remember(file, titleChanges) { recordings.title(file) }
     val title = customTitle ?: startLabel(file)
     var dialog by remember { mutableStateOf<DetailDialog?>(null) }
     val recorderState by RecorderService.state.collectAsState()
@@ -63,10 +64,7 @@ fun DetailScreen(file: File, onBack: () -> Unit, onMissingKey: () -> Unit) {
         null -> Unit
         DetailDialog.Title -> TitleDialog(
             initial = customTitle.orEmpty(),
-            onSave = {
-                recordings.setTitle(file, it)
-                edits++
-            },
+            onSave = { recordings.setTitle(file, it) },
             onClose = { dialog = null },
         )
         DetailDialog.Delete -> ConfirmDialog(

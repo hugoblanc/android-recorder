@@ -4,6 +4,10 @@ import android.content.Context
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /** Audio files on disk, in app-private storage. The file name is the start time. */
 class Recordings(private val context: Context) {
@@ -45,14 +49,22 @@ class Recordings(private val context: Context) {
         if (audio.exists()) sidecar(audio, "sent").writeText(version)
     }
 
-    /** The title given by the user, if any. */
-    fun title(audio: File): String? = sidecar(audio, "title").takeIf { it.exists() }?.readText()
+    /** Typed by the user or suggested by Mistral. */
+    fun title(audio: File): String? =
+        sidecar(audio, "title").takeIf { it.exists() }?.readText()?.takeIf { it.isNotEmpty() }
 
-    /** A blank title goes back to the date. */
+    /** A blank title goes back to the date. It is kept as such, so that none is suggested again. */
     fun setTitle(audio: File, title: String) {
-        val file = sidecar(audio, "title")
-        if (title.isBlank()) file.delete() else file.writeText(title.trim())
+        sidecar(audio, "title").writeText(title.trim())
         transcript(audio)?.let { saveTranscript(audio, it) }
+        mutableTitleChanges.update { it + 1 }
+    }
+
+    fun untitled(): List<File> = list().filter { hasTranscript(it) && !sidecar(it, "title").exists() }
+
+    /** Never replaces the user's choice, nor brings back a deleted recording. */
+    fun suggestTitle(audio: File, title: String) {
+        if (title.isNotBlank() && audio.exists() && !sidecar(audio, "title").exists()) setTitle(audio, title)
     }
 
     fun delete(audio: File) {
@@ -63,4 +75,11 @@ class Recordings(private val context: Context) {
     private fun transcriptFile(audio: File) = sidecar(audio, "json")
 
     private fun sidecar(audio: File, extension: String) = File(dir, "${audio.nameWithoutExtension}.$extension")
+
+    companion object {
+        private val mutableTitleChanges = MutableStateFlow(0)
+
+        /** Moves whenever a title does, for the screens to read it again. */
+        val titleChanges: StateFlow<Int> = mutableTitleChanges.asStateFlow()
+    }
 }

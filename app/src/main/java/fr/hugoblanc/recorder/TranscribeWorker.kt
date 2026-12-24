@@ -46,6 +46,7 @@ class TranscribeWorker(context: Context, params: WorkerParameters) : CoroutineWo
                     vocabulary = Vocabulary(applicationContext).read(),
                 )
                 Recordings(applicationContext).saveTranscript(audio, transcript)
+                TitleWorker.enqueue(applicationContext)
             }
             Result.success()
         } catch (e: RejectedException) {

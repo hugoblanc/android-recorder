@@ -4,6 +4,7 @@ import java.io.File
 import java.io.IOException
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -76,6 +77,20 @@ class MistralClientTest {
         assertTrue(sent.contains("UklGRg=="))
         assertTrue(sent.contains("name=\"context_bias\""))
         assertTrue(sent.contains("Nomily"))
+    }
+
+    @Test
+    fun `the title comes from the transcript, cleaned up`() {
+        val content = JSONObject().put("title", " Budget du\nsite web. ").toString()
+        val message = JSONObject().put("message", JSONObject().put("content", content))
+        answer(200, JSONObject().put("choices", JSONArray().put(message)).toString())
+
+        assertEquals("Budget du site web", client.title("A : Le budget \"web\".", "k"))
+
+        val request = server.takeRequest()
+        assertEquals("/chat/completions", request.url.encodedPath)
+        val messages = JSONObject(request.body!!.utf8()).getJSONArray("messages")
+        assertEquals("A : Le budget \"web\".", messages.getJSONObject(1).getString("content"))
     }
 
     @Test
