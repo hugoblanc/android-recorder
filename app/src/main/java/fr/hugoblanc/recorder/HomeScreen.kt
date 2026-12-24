@@ -6,8 +6,10 @@ import android.os.SystemClock
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,8 +17,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.io.File
@@ -167,7 +173,7 @@ fun RecordingRow(file: File, excerpt: String? = null, onOpen: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            // A suggested title already says that the transcript is there.
+            // With a title, the green dot is enough to say so.
             if (excerpt != null || title == null || label != TRANSCRIBED) {
                 Text(
                     text = excerpt ?: label,
@@ -176,7 +182,17 @@ fun RecordingRow(file: File, excerpt: String? = null, onOpen: () -> Unit) {
                 )
             }
         }
-        Text(clock(durationMs(file)), style = Mono, color = MaterialTheme.colorScheme.primary)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (label == TRANSCRIBED) {
+                Box(
+                    Modifier
+                        .size(6.dp)
+                        .background(MaterialTheme.colorScheme.secondary, CircleShape)
+                        .semantics { contentDescription = TRANSCRIBED },
+                )
+            }
+            Text(clock(durationMs(file)), style = Mono, color = MaterialTheme.colorScheme.primary)
+        }
     }
 }
 
