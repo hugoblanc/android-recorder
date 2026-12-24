@@ -151,7 +151,10 @@ class RecorderService : Service() {
         }
     }
 
-    /** Safe to call twice: the second call finds nothing left to release. */
+    /**
+     * Also sends the recording to be transcribed.
+     * Safe to call twice: the second call finds nothing left to release.
+     */
     private fun finish(error: String? = null) {
         var failure = error
         meter?.cancel()
@@ -160,6 +163,7 @@ class RecorderService : Service() {
             it.unregisterAudioRecordingCallback(silenceCallback)
             try {
                 it.stop()
+                file?.let { audio -> TranscribeWorker.enqueue(this, audio) }
             } catch (e: RuntimeException) {
                 // Thrown when stopped before any audio was written.
                 Log.w(TAG, "Recorder stopped without a valid file", e)

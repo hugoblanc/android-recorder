@@ -1,6 +1,7 @@
 # Recorder
 
 Personal Android app that records meetings and transcribes them with Mistral Voxtral, speakers separated.
+The transcription starts by itself when a recording stops, or as soon as there is a network.
 
 ## Set up
 
