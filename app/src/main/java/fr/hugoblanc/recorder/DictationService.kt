@@ -112,13 +112,14 @@ class DictationService : InputMethodService(), LifecycleOwner, SavedStateRegistr
         super.onStartInputView(info, restarting)
         lifecycleRegistry.currentState = Lifecycle.State.RESUMED
         leaving = false
-        // Apps restart the input when their text changes: keep listening.
-        if (recorder != null || sending?.isActive == true) return
         if (isPassword(info.inputType)) {
+            // Also when it is reached in the middle of a dictation.
+            stopRecorder()
             state = DictationState.Failed("Pas de dictée dans un champ de mot de passe.")
-        } else {
-            listen()
+            return
         }
+        // Apps restart the input when their text changes: keep listening.
+        if (recorder == null && sending?.isActive != true) listen()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -241,7 +242,8 @@ class DictationService : InputMethodService(), LifecycleOwner, SavedStateRegistr
             } catch (e: RejectedException) {
                 failed(e.message!!)
             } catch (e: JSONException) {
-                Log.w(TAG, "Unexpected answer", e)
+                // Its message would quote the dictation.
+                Log.w(TAG, "Unexpected answer: ${e.javaClass.simpleName}")
                 failed("Réponse de Mistral illisible.")
             }
         }
@@ -257,10 +259,11 @@ class DictationService : InputMethodService(), LifecycleOwner, SavedStateRegistr
             Log.w(TAG, "Typed as heard", e)
             raw
         } catch (e: RejectedException) {
-            Log.w(TAG, "Typed as heard", e)
+            // Their messages could quote the dictation.
+            Log.w(TAG, "Typed as heard: ${e.javaClass.simpleName}")
             raw
         } catch (e: JSONException) {
-            Log.w(TAG, "Typed as heard", e)
+            Log.w(TAG, "Typed as heard: ${e.javaClass.simpleName}")
             raw
         }
     }

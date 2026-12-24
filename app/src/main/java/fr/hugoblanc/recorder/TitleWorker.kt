@@ -27,9 +27,10 @@ class TitleWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                 recordings.suggestTitle(audio, MistralClient().title(text, apiKey))
             } catch (e: RejectedException) {
                 // The date is shown instead. The next opening of the app tries again.
-                Log.w(TAG, "No title for ${audio.name}", e)
+                Log.w(TAG, "No title for ${audio.name}: ${e.javaClass.simpleName}")
             } catch (e: JSONException) {
-                Log.w(TAG, "Unexpected answer for ${audio.name}", e)
+                // Its message would quote the answer.
+                Log.w(TAG, "Unexpected answer for ${audio.name}: ${e.javaClass.simpleName}")
             } catch (e: IOException) {
                 Log.w(TAG, "Attempt $runAttemptCount failed", e)
                 return@withContext if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.failure()

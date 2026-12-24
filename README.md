@@ -4,12 +4,14 @@ Personal Android app that records meetings and transcribes them with Mistral Vox
 The transcription starts by itself when a recording stops, or as soon as there is a network.
 Mistral also suggests a title, which can be edited.
 
+It is made for one phone (Pixel 8 Pro, Android 17), and its interface is in French.
+
 ## Set up
 
 1. Plug the phone in, with USB debugging on.
 2. Build and install: `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew installDebug`
 3. Copy the Mistral API key, then run `./scripts/set-mistral-key.sh`.
-4. Run `./scripts/pair-mac.sh` to receive the transcripts on this Mac.
+4. Optional: run `./scripts/pair-mac.sh` to receive the transcripts on this Mac.
 
 ## Transcripts on the Mac
 
@@ -29,3 +31,13 @@ Android hands the microphone key to Google's own voice keyboard when both are en
 
 Before being typed, a dictation loses its hesitations and takes the tone of the app it goes to: `DictationStyle` holds the instructions.
 If Mistral fails, answers instead of cleaning, or changes the language, the text is typed as it was heard.
+
+## What leaves the phone
+
+Recordings stay in the app's private storage, and are not backed up to the cloud.
+Mistral receives the audio of meetings and dictations, the text to clean up or to title, the vocabulary, and the voice samples kept to recognise speakers: the owner's and those of other people.
+Tell the people you record, and get their consent where the law asks for it.
+
+## Fonts
+
+Instrument Serif, Inter and JetBrains Mono are under the SIL Open Font License; their licences are in this repository.

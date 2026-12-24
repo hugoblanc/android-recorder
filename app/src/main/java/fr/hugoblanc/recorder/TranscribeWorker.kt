@@ -52,7 +52,8 @@ class TranscribeWorker(context: Context, params: WorkerParameters) : CoroutineWo
         } catch (e: RejectedException) {
             failure(e.message)
         } catch (e: JSONException) {
-            Log.e(TAG, "Unexpected answer", e)
+            // Its message would quote the transcript.
+            Log.e(TAG, "Unexpected answer: ${e.javaClass.simpleName}")
             failure("Réponse de Mistral illisible")
         } catch (e: IOException) {
             Log.w(TAG, "Attempt $runAttemptCount failed", e)
