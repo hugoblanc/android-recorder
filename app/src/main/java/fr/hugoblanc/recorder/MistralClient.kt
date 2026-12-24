@@ -56,6 +56,20 @@ class MistralClient(private val url: String = "https://api.mistral.ai/v1") {
         )
     }
 
+    /** The words of one person, without speakers or times. Throws like [transcribe]. */
+    fun dictate(audio: File, apiKey: String, vocabulary: List<String> = emptyList()): String {
+        val body = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart("model", MODEL)
+            .addFormDataPart("language", "fr")
+            .addFormDataPart("file", audio.name, audio.asRequestBody("audio/ogg".toMediaType()))
+            .apply { vocabulary.forEach { addFormDataPart("context_bias", it) } }
+            .build()
+        // Someone is waiting in front of the panel.
+        val quick = http.newBuilder().callTimeout(Duration.ofMinutes(1)).build()
+        return JSONObject(post("audio/transcriptions", body, apiKey, quick)).getString("text").trim()
+    }
+
     /** A few words saying what the conversation is about. Throws like [transcribe]. */
     fun title(transcript: String, apiKey: String): String {
         val schema = JSONObject()
@@ -85,14 +99,14 @@ class MistralClient(private val url: String = "https://api.mistral.ai/v1") {
         return JSONObject(content).getString("title").replace(Regex("\\s+"), " ").trim().trimEnd('.').take(MAX_TITLE)
     }
 
-    private fun post(path: String, body: RequestBody, apiKey: String): String {
+    private fun post(path: String, body: RequestBody, apiKey: String, client: OkHttpClient = http): String {
         val request = Request.Builder()
             .url("${url.trimEnd('/')}/$path")
             .header("Authorization", "Bearer $apiKey")
             .post(body)
             .build()
 
-        http.newCall(request).execute().use { response ->
+        client.newCall(request).execute().use { response ->
             val text = response.body.string()
             when {
                 response.isSuccessful -> return text

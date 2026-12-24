@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auxiliary: opened for one dictation by another keyboard's microphone key, never the default keyboard. -->
+<input-method xmlns:android="http://schemas.android.com/apk/res/android">
+    <subtype
+        android:imeSubtypeMode="voice"
+        android:isAuxiliary="true"
+        android:label="@string/dictation_subtype"
+        android:languageTag="fr-FR"
+        android:overridesImplicitlyEnabledSubtype="true" />
+</input-method>

@@ -52,6 +52,19 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name=".DictationService"
+            android:exported="true"
+            android:label="@string/dictation_label"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/dictation" />
+        </service>
+
         <receiver
             android:name=".RecordWidget"
             android:exported="false"

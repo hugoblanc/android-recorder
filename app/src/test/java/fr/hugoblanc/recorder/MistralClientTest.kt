@@ -158,4 +158,15 @@ class MistralClientTest {
         answer(503)
         assertThrows(IOException::class.java) { client.transcribe(audio, "k") }
     }
+
+    @Test
+    fun `a dictation comes back as plain text, without diarization`() {
+        answer(200, """{"text":" On se voit demain ? ","segments":[]}""")
+
+        assertEquals("On se voit demain ?", client.dictate(audio, "k", listOf("Nomily")))
+
+        val sent = server.takeRequest().body!!.utf8()
+        assertTrue(sent.contains("Nomily"))
+        assertTrue(!sent.contains("diarize"))
+    }
 }

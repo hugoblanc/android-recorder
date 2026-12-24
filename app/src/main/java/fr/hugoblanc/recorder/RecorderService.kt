@@ -89,14 +89,7 @@ class RecorderService : Service() {
             val target = Recordings(this).newFile()
             file = target
             recorder = MediaRecorder(this).apply {
-                setAudioSource(MediaRecorder.AudioSource.MIC)
-                // Ogg/Opus: accepted by the Mistral API, unlike Android's usual M4A.
-                setOutputFormat(MediaRecorder.OutputFormat.OGG)
-                setAudioEncoder(MediaRecorder.AudioEncoder.OPUS)
-                setAudioChannels(1)
-                setAudioSamplingRate(48_000)
-                setAudioEncodingBitRate(32_000)
-                setOutputFile(target)
+                record(target)
                 setOnErrorListener { _, what, extra -> finish("Enregistrement interrompu ($what, $extra)") }
                 prepare()
                 start()
@@ -279,4 +272,16 @@ class RecorderService : Service() {
             context.startService(intent(context, ACTION_STOP))
         }
     }
+}
+
+/** What to record and how, for meetings and dictations alike. */
+fun MediaRecorder.record(target: File) {
+    setAudioSource(MediaRecorder.AudioSource.MIC)
+    // Ogg/Opus: accepted by the Mistral API, unlike Android's usual M4A.
+    setOutputFormat(MediaRecorder.OutputFormat.OGG)
+    setAudioEncoder(MediaRecorder.AudioEncoder.OPUS)
+    setAudioChannels(1)
+    setAudioSamplingRate(48_000)
+    setAudioEncodingBitRate(32_000)
+    setOutputFile(target)
 }

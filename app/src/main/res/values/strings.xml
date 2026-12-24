@@ -3,4 +3,6 @@
     <string name="tile_label">Enregistrer</string>
     <string name="widget_description">Démarre et arrête un enregistrement</string>
     <string name="widget_ready">Prêt</string>
+    <string name="dictation_label">Dictée Recorder</string>
+    <string name="dictation_subtype">Voxtral</string>
 </resources>

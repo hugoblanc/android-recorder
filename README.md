@@ -19,3 +19,10 @@ Files land in `~/.meet-transcriber/transcripts/`, where the MCP server of meet-t
 The phone and the Mac must be on the same network.
 
 To undo everything: `./scripts/pair-mac.sh remove`.
+
+## Dictation keyboard
+
+`DictationService` is a voice-only keyboard: it listens, sends the audio to Voxtral, types the text and gives way to the previous keyboard.
+Any keyboard whose microphone key opens Android's voice input method can launch it, such as HeliBoard.
+Gboard cannot: its microphone is tied to Google.
+Android hands the microphone key to Google's own voice keyboard when both are enabled, so that one must be turned off in the system keyboard settings.
