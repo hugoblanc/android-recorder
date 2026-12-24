@@ -7,7 +7,7 @@ import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -159,10 +159,15 @@ fun RecordingRow(file: File, excerpt: String? = null, onOpen: () -> Unit) {
         transcribed -> TRANSCRIBED to MaterialTheme.colorScheme.secondary
         else -> "Audio seul" to MaterialTheme.colorScheme.onSurfaceVariant
     }
+    var sharing by remember { mutableStateOf(false) }
+    if (sharing) ShareSheet(file, onClose = { sharing = false })
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 24.dp, vertical = 16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onLongClickLabel = "Partager", onLongClick = { sharing = true }, onClick = onOpen)
+            .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title ?: startLabel(file), style = MaterialTheme.typography.titleMedium)

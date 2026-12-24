@@ -1,8 +1,5 @@
 package fr.hugoblanc.recorder
 
-import android.content.ClipData
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
@@ -33,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import java.io.File
 
 /** One recording: listen, transcribe, read, share. */
@@ -116,20 +111,11 @@ fun DetailScreen(file: File, onBack: () -> Unit, onMissingKey: () -> Unit) {
                 )
             }
             PlayerBar(player, durationMs(file), canPlay)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-            ) {
-                OutlinedButton(
-                    enabled = transcript != null && transcript.segments.isNotEmpty(),
-                    onClick = { transcript?.let { shareText(context, title, it.text) } },
-                    modifier = Modifier.weight(1f),
-                ) { Text("Partager le texte") }
-                OutlinedButton(
-                    onClick = { shareAudio(context, file) },
-                    modifier = Modifier.weight(1f),
-                ) { Text("Partager l'audio") }
-            }
+            ShareButtons(
+                onText = transcript?.takeIf { it.segments.isNotEmpty() }?.let { { shareText(context, title, it.text) } },
+                onAudio = { shareAudio(context, file) },
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
             StatusLine(status)
             if (transcript == null) {
                 Button(
@@ -260,23 +246,4 @@ private fun TranscriptText(
             ) { Text("Transcrire à nouveau") }
         }
     }
-}
-
-private fun shareText(context: Context, title: String, text: String) {
-    val send = Intent(Intent.ACTION_SEND)
-        .setType("text/plain")
-        .putExtra(Intent.EXTRA_SUBJECT, title)
-        .putExtra(Intent.EXTRA_TEXT, text)
-    context.startActivity(Intent.createChooser(send, null))
-}
-
-private fun shareAudio(context: Context, file: File) {
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-    val send = Intent(Intent.ACTION_SEND)
-        .setType("audio/ogg")
-        .putExtra(Intent.EXTRA_STREAM, uri)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    // Lets the share sheet itself read the file for its preview.
-    send.clipData = ClipData.newRawUri(null, uri)
-    context.startActivity(Intent.createChooser(send, null))
 }
