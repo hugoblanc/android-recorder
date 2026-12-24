@@ -220,12 +220,14 @@ class DictationService : InputMethodService(), LifecycleOwner, SavedStateRegistr
 
     private fun send() {
         val target = field
+        val app = currentInputEditorInfo?.packageName
         state = DictationState.Sending
         sending = scope.launch {
             try {
                 val text = withContext(Dispatchers.IO) {
                     val key = ApiKey(this@DictationService).read() ?: throw RejectedException("Clé Mistral manquante")
-                    MistralClient().dictate(audio, key, Vocabulary(this@DictationService).read())
+                    val vocabulary = Vocabulary(this@DictationService).read()
+                    clean(MistralClient().dictate(audio, key, vocabulary), app, vocabulary, key)
                 }
                 audio.delete()
                 if (text.isEmpty()) {
@@ -242,6 +244,24 @@ class DictationService : InputMethodService(), LifecycleOwner, SavedStateRegistr
                 Log.w(TAG, "Unexpected answer", e)
                 failed("Réponse de Mistral illisible.")
             }
+        }
+    }
+
+    /** The raw text rather than nothing, if anything goes wrong. */
+    private fun clean(raw: String, app: String?, vocabulary: List<String>, key: String): String {
+        if (!DictationStyle.Switch(this).on || !DictationStyle.isWorthCleaning(raw)) return raw
+        return try {
+            val clean = MistralClient().clean(DictationStyle.message(raw), DictationStyle.prompt(app, vocabulary), key)
+            if (DictationStyle.isFaithful(raw, clean)) clean else raw
+        } catch (e: IOException) {
+            Log.w(TAG, "Typed as heard", e)
+            raw
+        } catch (e: RejectedException) {
+            Log.w(TAG, "Typed as heard", e)
+            raw
+        } catch (e: JSONException) {
+            Log.w(TAG, "Typed as heard", e)
+            raw
         }
     }
 

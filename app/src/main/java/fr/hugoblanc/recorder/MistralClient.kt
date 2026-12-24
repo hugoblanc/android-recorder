@@ -71,32 +71,52 @@ class MistralClient(private val url: String = "https://api.mistral.ai/v1") {
     }
 
     /** A few words saying what the conversation is about. Throws like [transcribe]. */
-    fun title(transcript: String, apiKey: String): String {
+    fun title(transcript: String, apiKey: String): String =
+        ask("title", TITLE_PROMPT, transcript, apiKey, maxTokens = 100, client = http)
+            .replace(Regex("\\s+"), " ").trim().trimEnd('.').take(MAX_TITLE)
+
+    /** The dictation [raw], rewritten as [prompt] says. Throws like [transcribe]. */
+    fun clean(raw: String, prompt: String, apiKey: String): String {
+        // Not worth a long wait: the raw text is there.
+        val quick = http.newBuilder().callTimeout(Duration.ofSeconds(8)).build()
+        return ask("texte", prompt, raw, apiKey, maxTokens = 4_000, client = quick).trim()
+    }
+
+    /** The answer comes in a JSON field called [field], so that the model adds nothing around it. */
+    private fun ask(
+        field: String,
+        prompt: String,
+        message: String,
+        apiKey: String,
+        maxTokens: Int,
+        client: OkHttpClient,
+    ): String {
         val schema = JSONObject()
             .put("type", "object")
-            .put("properties", JSONObject().put("title", JSONObject().put("type", "string")))
-            .put("required", JSONArray(listOf("title")))
+            .put("properties", JSONObject().put(field, JSONObject().put("type", "string")))
+            .put("required", JSONArray(listOf(field)))
             .put("additionalProperties", false)
         val body = JSONObject()
-            .put("model", TITLE_MODEL)
+            .put("model", TEXT_MODEL)
             .put("temperature", 0)
-            .put("max_tokens", 100)
+            .put("max_tokens", maxTokens)
             .put(
                 "messages",
                 JSONArray()
-                    .put(JSONObject().put("role", "system").put("content", TITLE_PROMPT))
-                    .put(JSONObject().put("role", "user").put("content", transcript)),
+                    .put(JSONObject().put("role", "system").put("content", prompt))
+                    .put(JSONObject().put("role", "user").put("content", message)),
             )
             .put(
                 "response_format",
                 JSONObject()
                     .put("type", "json_schema")
-                    .put("json_schema", JSONObject().put("name", "title").put("strict", true).put("schema", schema)),
+                    .put("json_schema", JSONObject().put("name", field).put("strict", true).put("schema", schema)),
             )
-        val answer = post("chat/completions", body.toString().toRequestBody("application/json".toMediaType()), apiKey)
+        val json = body.toString().toRequestBody("application/json".toMediaType())
+        val answer = post("chat/completions", json, apiKey, client)
         val content = JSONObject(answer).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
             .getString("content")
-        return JSONObject(content).getString("title").replace(Regex("\\s+"), " ").trim().trimEnd('.').take(MAX_TITLE)
+        return JSONObject(content).getString(field)
     }
 
     private fun post(path: String, body: RequestBody, apiKey: String, client: OkHttpClient = http): String {
@@ -119,7 +139,7 @@ class MistralClient(private val url: String = "https://api.mistral.ai/v1") {
 
     companion object {
         const val MODEL = "voxtral-small-transcribe-3"
-        private const val TITLE_MODEL = "mistral-small-latest"
+        private const val TEXT_MODEL = "mistral-small-latest"
         private const val MAX_TITLE = 80
         private const val TITLE_PROMPT =
             "Tu donnes un titre à la transcription d'un enregistrement audio, pour la retrouver dans une liste. " +

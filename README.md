@@ -26,3 +26,6 @@ To undo everything: `./scripts/pair-mac.sh remove`.
 Any keyboard whose microphone key opens Android's voice input method can launch it, such as HeliBoard.
 Gboard cannot: its microphone is tied to Google.
 Android hands the microphone key to Google's own voice keyboard when both are enabled, so that one must be turned off in the system keyboard settings.
+
+Before being typed, a dictation loses its hesitations and takes the tone of the app it goes to: `DictationStyle` holds the instructions.
+If Mistral fails, answers instead of cleaning, or changes the language, the text is typed as it was heard.

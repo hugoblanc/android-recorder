@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import java.io.IOException
 import kotlinx.coroutines.launch
@@ -58,6 +61,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                 HorizontalDivider()
                 OtherVoicesSection()
                 VocabularySection()
+                HorizontalDivider()
+                DictationSection()
                 HorizontalDivider()
                 TileSection()
                 HorizontalDivider()
@@ -176,6 +181,33 @@ private fun OtherVoicesSection() {
         }
     }
     HorizontalDivider()
+}
+
+@Composable
+private fun DictationSection() {
+    val context = LocalContext.current
+    val switch = remember { DictationStyle.Switch(context) }
+    var on by remember { mutableStateOf(switch.on) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Dictée", style = MaterialTheme.typography.headlineSmall)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxWidth().toggleable(value = on, role = Role.Switch) {
+                on = it
+                switch.on = it
+            },
+        ) {
+            Text(
+                text = "Enlever les hésitations et adapter le ton à l'app où tu dictes. " +
+                    "Sans ça, le texte est écrit comme tu l'as dit.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(checked = on, onCheckedChange = null)
+        }
+    }
 }
 
 @Composable

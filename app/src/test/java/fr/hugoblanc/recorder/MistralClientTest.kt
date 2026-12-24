@@ -169,4 +169,11 @@ class MistralClientTest {
         assertTrue(sent.contains("Nomily"))
         assertTrue(!sent.contains("diarize"))
     }
+
+    @Test
+    fun `a cleaned dictation is read from the field asked for`() {
+        answer(200, """{"choices":[{"message":{"content":"{\"texte\":\" Salut. \"}"}}]}""")
+
+        assertEquals("Salut.", client.clean("euh salut", "nettoie", "k"))
+    }
 }
